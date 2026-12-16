@@ -206,6 +206,8 @@ func (m CookiesModel) Update(msg tea.Msg) (CookiesModel, tea.Cmd) {
 		case "right", "l":
 			m.hScroll += 10
 		}
+	default:
+		return m, nil
 	}
 	return m, nil
 }
@@ -240,7 +242,7 @@ func (m CookiesModel) SelectedRaw() *har.Node {
 	return nil
 }
 
-func (m CookiesModel) buildBox(lines []string, w, h int, active bool) string {
+func (m CookiesModel) buildBox(lines []string, w, h int) string {
 	content := strings.Join(lines, "\n")
 	borderColor := lipgloss.Color(m.theme.GetFg())
 	style := lipgloss.NewStyle().
@@ -283,7 +285,7 @@ func (m CookiesModel) View() string {
 	if statsH < 5 {
 		statsH = 5
 	}
-	statsBox := m.buildBox(statsLines, boxW, statsH, false)
+	statsBox := m.buildBox(statsLines, boxW, statsH)
 
 	// List pane
 	var listLines []string
@@ -358,7 +360,7 @@ func (m CookiesModel) View() string {
 			}
 			methodStr := e.Method
 			if len(methodStr) < 4 {
-				methodStr = methodStr + strings.Repeat(" ", 4-len(methodStr))
+				methodStr += strings.Repeat(" ", 4-len(methodStr))
 			}
 			prefix := "  " + icon + " " + methodStr + " "
 			urlRunes := []rune(e.URLPath)
@@ -385,7 +387,7 @@ func (m CookiesModel) View() string {
 			listLines = append(listLines, sc+" "+line)
 		}
 	}
-	listBox := m.buildBox(listLines, boxW, m.height-statsH, true)
+	listBox := m.buildBox(listLines, boxW, m.height-statsH)
 
 	return lipgloss.JoinVertical(lipgloss.Left, statsBox, listBox)
 }

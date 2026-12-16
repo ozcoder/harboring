@@ -651,9 +651,9 @@ func (m AppModel) buildCookieDetailContent(raw *har.Node) string {
 						if len(val) > 200 {
 							val = val[:200] + "..."
 						}
-						b.WriteString(fmt.Sprintf("  %s: %s\n", f.Key, val))
+						fmt.Fprintf(&b, "  %s: %s\n", f.Key, val)
 					} else if f.Kind == har.Null {
-						b.WriteString(fmt.Sprintf("  %s: null\n", f.Key))
+						fmt.Fprintf(&b, "  %s: null\n", f.Key)
 					}
 				}
 				b.WriteString("\n")

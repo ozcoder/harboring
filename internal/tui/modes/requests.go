@@ -642,6 +642,7 @@ func getStatusStyle(th *theme.Engine, status int) lipgloss.Style {
 	}
 }
 
+//nolint:unparam // `width` is always 2 for now
 func padToWidth(s string, width int) string {
 	w := lipgloss.Width(s)
 	if w >= width {

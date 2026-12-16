@@ -77,14 +77,6 @@ func NewOptionsModel(settings *config.Settings, th *theme.Engine) OptionsModel {
 		width:    60,
 		height:   20,
 	}
-	return OptionsModel{
-		settings: settings,
-		theme:    th,
-		options:  opts,
-		viewport: viewport.New(viewport.WithWidth(60), viewport.WithHeight(20)),
-		width:    60,
-		height:   20,
-	}
 }
 
 func (m OptionsModel) Init() tea.Cmd {
