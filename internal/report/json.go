@@ -55,7 +55,7 @@ func StatsJSONReport(entries []*har.EntryDetails) ([]byte, error) {
 	}
 	statusCodes := map[string]int{}
 	for _, r := range statusRows(statuses) {
-		statusCodes[r[0]] = int(parseInt64(r[1]))
+		statusCodes[r[0]] = parseInt32(r[1])
 	}
 	out := StatsJSON{
 		Requests:       len(entries),
@@ -165,7 +165,7 @@ func PerfJSONReport(entries []*har.EntryDetails) ([]byte, error) {
 		StatusCodes:    map[string]int{},
 	}
 	for _, r := range statusRows(byStatus) {
-		out.StatusCodes[r[0]] = int(parseInt64(r[1]))
+		out.StatusCodes[r[0]] = parseInt32(r[1])
 	}
 	if largest != nil {
 		out.Largest = &PerfJSONRequest{
@@ -419,6 +419,14 @@ func parseInt64(s string) int64 {
 		return 0
 	}
 	return v
+}
+
+func parseInt32(s string) int {
+	v, err := strconv.ParseInt(strings.TrimSpace(s), 10, 32)
+	if err != nil {
+		return 0
+	}
+	return int(v)
 }
 
 func percentile(sorted []float64, p float64) float64 {
