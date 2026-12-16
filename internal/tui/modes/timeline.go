@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/harboring/harboring/internal/har"
+	"github.com/harboring/harboring/internal/report"
 	"github.com/harboring/harboring/internal/theme"
 )
 
@@ -40,11 +41,12 @@ type TimelineModel struct {
 	graphSymbol   string
 	barGraphWidth int
 	hScroll       int
+	emoji         bool
 }
 
 const timelineTimeLayout = "2006-01-02T15:04:05.999Z07:00"
 
-func NewTimelineModel(entries []*har.EntryDetails, rawEntries []*har.Node, th *theme.Engine) TimelineModel {
+func NewTimelineModel(entries []*har.EntryDetails, rawEntries []*har.Node, th *theme.Engine, emoji bool) TimelineModel {
 	m := TimelineModel{
 		entries:     entries,
 		rawEntries:  rawEntries,
@@ -52,6 +54,7 @@ func NewTimelineModel(entries []*har.EntryDetails, rawEntries []*har.Node, th *t
 		viewport:    viewport.New(viewport.WithWidth(80), viewport.WithHeight(20)),
 		theme:       th,
 		graphSymbol: "\u2588",
+		emoji:       emoji,
 	}
 	m.compute()
 	return m
@@ -301,6 +304,10 @@ func (m *TimelineModel) updateScrollY() {
 	m.scrollY = yOff
 }
 
+func (m *TimelineModel) SetEmoji(emoji bool) {
+	m.emoji = emoji
+}
+
 func (m TimelineModel) labelWidth() int {
 	maxW := 0
 	for _, it := range m.items {
@@ -309,7 +316,11 @@ func (m TimelineModel) labelWidth() int {
 		if path == "" {
 			path = e.URL
 		}
-		display := fmt.Sprintf("%s %s", e.Method, path)
+		methodStr := e.Method
+		if len(methodStr) < 4 {
+			methodStr = methodStr + strings.Repeat(" ", 4-len(methodStr))
+		}
+		display := fmt.Sprintf("%s %s%s", methodStr, "  ", path)
 		if w := lipgloss.Width(display); w > maxW {
 			maxW = w
 		}
@@ -318,8 +329,8 @@ func (m TimelineModel) labelWidth() int {
 	if maxW > limit {
 		maxW = limit
 	}
-	if maxW < 12 {
-		maxW = 12
+	if maxW < 14 {
+		maxW = 14
 	}
 	return maxW
 }
@@ -456,7 +467,28 @@ func (m TimelineModel) renderRow(it TimelineItem, labelWidth, graphWidth, visibl
 	if path == "" {
 		path = e.URL
 	}
-	display := fmt.Sprintf("%s %s", e.Method, path)
+	methodStr := e.Method
+	if len(methodStr) < 4 {
+		methodStr = methodStr + strings.Repeat(" ", 4-len(methodStr))
+	}
+	icon := padToWidth(" ", 2)
+	if _, isTracker := report.IsTracker(e.Domain); isTracker {
+		if m.emoji {
+			icon = padToWidth("🌐", 2)
+		} else {
+			icon = padToWidth("↗", 2)
+		}
+	}
+	prefix := fmt.Sprintf("%s %s", methodStr, icon)
+	rest := path
+	maxRest := labelWidth - lipgloss.Width(prefix)
+	if maxRest < 5 {
+		maxRest = 5
+	}
+	if lipgloss.Width(rest) > maxRest {
+		rest = truncateWidth(rest, maxRest)
+	}
+	display := prefix + rest
 	if lipgloss.Width(display) > labelWidth {
 		display = truncateWidth(display, labelWidth)
 	}

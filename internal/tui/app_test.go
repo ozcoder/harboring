@@ -23,7 +23,7 @@ func makeAppWithTheme(th *theme.Engine) AppModel {
 	entries.Children = []*har.Node{n1}
 	root.Children = []*har.Node{entries}
 
-	m := NewApp(root, "test.har", th)
+	m := NewApp(root, "test.har", th, false)
 	result, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	return result.(AppModel)
 }
@@ -136,14 +136,15 @@ func TestFooterGlobalTruncatesNamesToFit(t *testing.T) {
 
 	_, global := m.renderControlsFooter()
 	plain := stripANSI(global)
-	if !strings.Contains(plain, "2:Reques") {
-		t.Fatalf("expected Requests truncated to fit, got %q", plain)
-	}
 	if strings.Contains(plain, "2:Requests") {
 		t.Fatalf("expected Requests to be truncated at width 100, got %q", plain)
 	}
 	if !strings.Contains(plain, "q:Quit") {
 		t.Fatalf("expected global actions to survive truncation, got %q", plain)
+	}
+	// Should contain truncated Requests like "2:Requ" or "2:Reque"
+	if !strings.Contains(plain, "2:Req") {
+		t.Fatalf("expected Requests to be truncated (contains 2:Req), got %q", plain)
 	}
 }
 

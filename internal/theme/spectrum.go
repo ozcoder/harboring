@@ -20,6 +20,7 @@ func DefaultSpectrum() *ThemeConfig {
 			"blue":    "#0000FF", // bright blue
 			"orange":  "#FF8000", // warm orange (approximation; no pure orange on the Spectrum)
 			"gray":    "#888888", // dim grey for muted UI chrome
+			// #D8D8D8 light grey
 			"unknown": "#FF00FF", // bright magenta
 			"warn":    "#FF8000", // warm orange
 		},

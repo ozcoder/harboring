@@ -664,12 +664,50 @@ func TrackersReport(entries []*har.EntryDetails, markdown bool) string {
 
 	if len(r.Domains) > 0 {
 		b.WriteString("\nTop Tracker Domains:\n")
+		const domainWidth = 48
 		for _, d := range r.Domains {
-			fmt.Fprintf(&b, "  %-30s %-14s %d  %s\n",
-				truncate(d.Domain, 28), d.Category, d.Count, d.SizeHuman)
+			lines := wrapRunes(d.Domain, domainWidth)
+			for i, line := range lines {
+				if i == 0 {
+					fmt.Fprintf(&b, "  %s %-14s %d  %s\n",
+						padRunes(line, domainWidth), d.Category, d.Count, d.SizeHuman)
+					continue
+				}
+				fmt.Fprintf(&b, "  %s\n", line)
+			}
 		}
 	}
 	return b.String()
+}
+
+// wrapRunes splits s into rune-based chunks no longer than width runes.
+// Domains are wrapped rather than truncated so long third-party hostnames stay
+// readable in the plain text report.
+func wrapRunes(s string, width int) []string {
+	if width <= 0 {
+		return []string{s}
+	}
+	r := []rune(s)
+	if len(r) <= width {
+		return []string{s}
+	}
+	lines := make([]string, 0, len(r)/width+1)
+	for len(r) > width {
+		lines = append(lines, string(r[:width]))
+		r = r[width:]
+	}
+	if len(r) > 0 {
+		lines = append(lines, string(r))
+	}
+	return lines
+}
+
+// padRunes right-pads s with spaces to at least width runes.
+func padRunes(s string, width int) string {
+	if n := width - len([]rune(s)); n > 0 {
+		return s + strings.Repeat(" ", n)
+	}
+	return s
 }
 
 // truncate shortens s to at most max runes, appending "...". Rune-based so

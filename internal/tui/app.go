@@ -23,6 +23,7 @@ const (
 	ModeCache
 	ModeSecurity
 	ModeTimeline
+	ModeCookies
 	ModeDiff
 )
 
@@ -37,6 +38,7 @@ type AppModel struct {
 	cache        modes.CacheModel
 	security     modes.SecurityModel
 	timeline     modes.TimelineModel
+	cookies      modes.CookiesModel
 	diff         modes.DiffModel
 	search       modes.SearchModel
 	detail       DetailModel
@@ -53,6 +55,7 @@ type AppModel struct {
 	searchActive bool
 	statusMsg    string
 	isDiffMode   bool
+	EmojiIcons   bool
 }
 
 type SaveMsg struct {
@@ -66,7 +69,7 @@ type detailMsg struct {
 	raw   *har.Node
 }
 
-func NewApp(root *har.Node, fileName string, th *theme.Engine) AppModel {
+func NewApp(root *har.Node, fileName string, th *theme.Engine, cliEmoji bool) AppModel {
 	entries := har.GetEntries(root)
 	entryDetails := make([]*har.EntryDetails, len(entries))
 	for i, e := range entries {
@@ -75,26 +78,29 @@ func NewApp(root *har.Node, fileName string, th *theme.Engine) AppModel {
 
 	keys := DefaultKeyMap()
 	settings := config.Load()
+	emoji := settings.Emoji || cliEmoji
 
 	m := AppModel{
-		root:     root,
-		tree:     modes.NewTreeModel(root, th, RenderNodeLine),
-		requests: modes.NewRequestsModel(entryDetails, entries, th),
-		timings:  modes.NewTimingsModel(entryDetails, entries, th),
-		summary:  modes.NewSummaryModel(entryDetails, th),
-		cache:    modes.NewCacheModel(entryDetails, entries, th),
-		security: modes.NewSecurityModel(entryDetails, th),
-		timeline: modes.NewTimelineModel(entryDetails, entries, th),
-		search:   modes.NewSearchModel(th),
-		detail:   NewDetailModel(nil, nil, th),
-		help:     NewHelpModel(th),
-		options:  NewOptionsModel(settings, th),
-		popover:  NewPopover(nil),
-		keys:     keys,
-		theme:    th,
-		settings: settings,
-		mode:     ModeTree,
-		fileName: fileName,
+		root:       root,
+		tree:       modes.NewTreeModel(root, th, RenderNodeLine),
+		requests:   modes.NewRequestsModel(entryDetails, entries, th, emoji, settings.TTFBSlowMs),
+		timings:    modes.NewTimingsModel(entryDetails, entries, th),
+		summary:    modes.NewSummaryModel(entryDetails, th),
+		cache:      modes.NewCacheModel(entryDetails, entries, th, emoji),
+		security:   modes.NewSecurityModel(entryDetails, th),
+		timeline:   modes.NewTimelineModel(entryDetails, entries, th, emoji),
+		cookies:    modes.NewCookiesModel(entryDetails, entries, th, emoji, settings.CookieSizeWarn),
+		search:     modes.NewSearchModel(th),
+		detail:     NewDetailModel(nil, nil, th),
+		help:       NewHelpModel(th),
+		options:    NewOptionsModel(settings, th),
+		popover:    NewPopover(nil),
+		keys:       keys,
+		theme:      th,
+		settings:   settings,
+		mode:       ModeTree,
+		fileName:   fileName,
+		EmojiIcons: emoji,
 	}
 	m.summary.SetGraphSymbol(settings.GraphSymbol)
 	m.detail.SetGraphSymbol(settings.GraphSymbol)
@@ -143,6 +149,8 @@ func modeFromName(name string) Mode {
 		return ModeSecurity
 	case "timeline":
 		return ModeTimeline
+	case "cookies":
+		return ModeCookies
 	default:
 		return ModeTree
 	}
@@ -238,6 +246,9 @@ func (m AppModel) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "esc", "q":
 			if opts, ok := m.popover.Content().(OptionsModel); ok {
 				prevTheme := m.settings.Theme
+				prevEmoji := m.settings.Emoji
+				prevWarn := m.settings.CookieSizeWarn
+				prevTTFB := m.settings.TTFBSlowMs
 				m.settings = opts.SettingsFromOptions()
 				if !opts.themeTouched {
 					// Color Theme was not adjusted: leave the active theme
@@ -252,6 +263,19 @@ func (m AppModel) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					// even when a --theme flag or config file pinned the
 					// startup theme.
 					m.applyTheme()
+				}
+				if prevEmoji != m.settings.Emoji {
+					m.EmojiIcons = m.settings.Emoji
+					m.requests.SetEmoji(m.settings.Emoji)
+					m.cache.SetEmoji(m.settings.Emoji)
+					m.timeline.SetEmoji(m.settings.Emoji)
+					m.cookies.SetEmoji(m.settings.Emoji)
+				}
+				if prevWarn != m.settings.CookieSizeWarn {
+					m.cookies.SetWarnBytes(m.settings.CookieSizeWarn)
+				}
+				if prevTTFB != m.settings.TTFBSlowMs {
+					m.requests.SetTTFBSlowMs(m.settings.TTFBSlowMs)
 				}
 				if err := m.settings.Save(); err != nil {
 					fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -349,6 +373,12 @@ func (m AppModel) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
+	case "8":
+		if !m.isDiffMode {
+			m.mode = ModeCookies
+			return m, nil
+		}
+
 	case "/":
 		m.searchActive = true
 		if m.mode == ModeRequests {
@@ -441,6 +471,8 @@ func (m AppModel) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.updateSecurity(msg)
 	case ModeTimeline:
 		return m.updateTimeline(msg)
+	case ModeCookies:
+		return m.updateCookies(msg)
 	case ModeDiff:
 		return m.updateDiff(msg)
 	}
@@ -562,10 +594,85 @@ func (m AppModel) updateTimeline(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+func (m AppModel) updateCookies(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	key := msg.String()
+	if key == "enter" {
+		entry := m.cookies.Selected()
+		raw := m.cookies.SelectedRaw()
+		if entry != nil && raw != nil {
+			// Build cookie details content
+			content := m.buildCookieDetailContent(raw)
+			m.detail = NewDetailModel(entry, raw, m.theme)
+			m.detail.SetGraphSymbol(m.settings.GraphSymbol)
+			m.detail.SetCustomContent(content)
+			boxW := m.width * 2 / 3
+			if boxW < 30 {
+				boxW = 30
+			}
+			boxH := m.height * 2 / 3
+			if boxH < 10 {
+				boxH = 10
+			}
+			m.detail.viewport.SetWidth(boxW)
+			m.detail.viewport.SetHeight(boxH)
+			m.popover.Open(&m.detail, m.width, m.height)
+			return m, nil
+		}
+	}
+	var cmd tea.Cmd
+	m.cookies, cmd = m.cookies.Update(msg)
+	return m, cmd
+}
+
 func (m AppModel) updateDiff(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.diff, cmd = m.diff.Update(msg)
 	return m, cmd
+}
+
+func (m AppModel) buildCookieDetailContent(raw *har.Node) string {
+	var b strings.Builder
+	b.WriteString("Cookies\n=======\n\n")
+	findCookies := func(parentKey string, n *har.Node) {
+		if n.Key == "cookies" && n.Kind == har.Array {
+			b.WriteString(parentKey + " cookies:\n")
+			if len(n.Children) == 0 {
+				b.WriteString("  (none)\n\n")
+				return
+			}
+			for _, c := range n.Children {
+				if c.Kind != har.Object {
+					continue
+				}
+				for _, f := range c.Children {
+					if f.Kind == har.String || f.Kind == har.Number || f.Kind == har.Bool {
+						val := fmt.Sprintf("%v", f.Value)
+						// Truncate very long values to avoid wrapping issues in scrollbar
+						if len(val) > 200 {
+							val = val[:200] + "..."
+						}
+						b.WriteString(fmt.Sprintf("  %s: %s\n", f.Key, val))
+					} else if f.Kind == har.Null {
+						b.WriteString(fmt.Sprintf("  %s: null\n", f.Key))
+					}
+				}
+				b.WriteString("\n")
+			}
+		}
+	}
+	for _, child := range raw.Children {
+		if child.Key == "request" {
+			for _, rc := range child.Children {
+				findCookies("Request", rc)
+			}
+		}
+		if child.Key == "response" {
+			for _, rc := range child.Children {
+				findCookies("Response", rc)
+			}
+		}
+	}
+	return b.String()
 }
 
 func (m AppModel) View() tea.View {
@@ -604,6 +711,9 @@ func (m AppModel) View() tea.View {
 	case ModeTimeline:
 		m.timeline.SetViewportSize(m.width, bodyHeight)
 		contentView = m.timeline.View()
+	case ModeCookies:
+		m.cookies.SetViewportSize(m.width, bodyHeight)
+		contentView = m.cookies.View()
 	case ModeDiff:
 		m.diff.SetViewportSize(m.width, bodyHeight)
 		contentView = m.diff.View()
@@ -669,6 +779,7 @@ func (m AppModel) renderViewHeader() string {
 		ModeCache:    "Cache",
 		ModeSecurity: "Security",
 		ModeTimeline: "Timeline",
+		ModeCookies:  "Cookies",
 	}
 	name := modeNames[m.mode]
 
@@ -719,6 +830,7 @@ func (m AppModel) renderControlsFooter() (string, string) {
 		{"5", "Cache"},
 		{"6", "Security"},
 		{"7", "Timeline"},
+		{"8", "Cookies"},
 	}
 	actions := []footerHint{
 		{"s", "Scrub"},
@@ -756,6 +868,7 @@ func (m AppModel) renderControlsFooter() (string, string) {
 		ModeCache:    {{"Tab", "sections"}, {"j/k", "scroll"}, {"PgUp/PgDn", "page"}, {"Enter", "detail"}},
 		ModeSecurity: {{"j/k", "move"}, {"PgUp/PgDn", "page"}, {"Enter", "detail"}},
 		ModeTimeline: {{"j/k", "move"}, {"PgUp/PgDn", "page"}, {"Enter", "detail"}, {"+/−", "widen/narrow"}, {"←/→", "scroll"}},
+		ModeCookies:  {{"j/k", "move"}, {"PgUp/PgDn", "page"}, {"Enter", "detail"}},
 		ModeDiff:     {{"j/k", "move"}, {"PgUp/PgDn", "page"}, {"h/l", "collapse/expand"}, {"←/→", "scroll"}, {"Enter", "toggle"}, {"E", "expand all"}, {"c", "collapse all"}, {"v", "variance %"}},
 	}
 

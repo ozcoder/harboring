@@ -135,6 +135,11 @@ func (m DetailModel) buildContent() string {
 
 	sb.WriteString("\n")
 	fmt.Fprintf(&sb, "  Total:   %.1fms\n", m.entry.Time)
+	ttfbVal := m.entry.Wait
+	if ttfbVal < 0 {
+		ttfbVal = 0
+	}
+	fmt.Fprintf(&sb, "  TTFB:    %.1fms (Wait)\n", ttfbVal)
 
 	sb.WriteString("\n")
 

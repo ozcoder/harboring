@@ -39,6 +39,43 @@ func NewOptionsModel(settings *config.Settings, th *theme.Engine) OptionsModel {
 		{label: "Graph Symbol", options: config.GraphSymbolOptions, current: indexOf(config.GraphSymbolOptions, settings.GraphSymbol)},
 		{label: "Default Mode", options: config.DefaultModeOptions, current: indexOf(config.DefaultModeOptions, settings.DefaultMode)},
 		{label: "Compact Mode", options: config.CompactModeOptions, current: indexOf(config.CompactModeOptions, boolToOnOff(settings.CompactMode))},
+		{label: "Emoji Icons", options: []string{"off", "on"}, current: indexOf([]string{"off", "on"}, boolToOnOff(settings.Emoji))},
+	}
+	// Cookie Warn: include custom value if not in preset list
+	warnOpts := []string{"1024", "2048", "4096", "8192"}
+	warnVal := fmt.Sprintf("%d", settings.CookieSizeWarn)
+	found := false
+	for _, v := range warnOpts {
+		if v == warnVal {
+			found = true
+			break
+		}
+	}
+	if !found {
+		warnOpts = append(warnOpts, warnVal)
+	}
+	opts = append(opts, optionSetting{label: "Cookie Warn", options: warnOpts, current: indexOf(warnOpts, warnVal)})
+	// TTFB slow threshold
+	ttfbOpts := []string{"500", "1000", "1800", "3000"}
+	ttfbVal := fmt.Sprintf("%d", settings.TTFBSlowMs)
+	foundTtfb := false
+	for _, v := range ttfbOpts {
+		if v == ttfbVal {
+			foundTtfb = true
+			break
+		}
+	}
+	if !foundTtfb {
+		ttfbOpts = append(ttfbOpts, ttfbVal)
+	}
+	opts = append(opts, optionSetting{label: "TTFB Slow (ms)", options: ttfbOpts, current: indexOf(ttfbOpts, ttfbVal)})
+	return OptionsModel{
+		settings: settings,
+		theme:    th,
+		options:  opts,
+		viewport: viewport.New(viewport.WithWidth(60), viewport.WithHeight(20)),
+		width:    60,
+		height:   20,
 	}
 	return OptionsModel{
 		settings: settings,
@@ -117,6 +154,22 @@ func (m OptionsModel) SettingsFromOptions() *config.Settings {
 			s.DefaultMode = val
 		case "Compact Mode":
 			s.CompactMode = val == "on"
+		case "Emoji Icons":
+			s.Emoji = val == "on"
+		case "Cookie Warn":
+			var n int
+			if _, err := fmt.Sscanf(val, "%d", &n); err == nil && n > 0 {
+				s.CookieSizeWarn = n
+			} else {
+				s.CookieSizeWarn = 4096
+			}
+		case "TTFB Slow (ms)":
+			var n int
+			if _, err := fmt.Sscanf(val, "%d", &n); err == nil && n > 0 {
+				s.TTFBSlowMs = n
+			} else {
+				s.TTFBSlowMs = 1800
+			}
 		}
 	}
 	return s
@@ -234,4 +287,19 @@ func boolToOnOff(b bool) string {
 		return "on"
 	}
 	return "off"
+}
+
+func cookieWarnIndex(v int) int {
+	switch v {
+	case 1024:
+		return 0
+	case 2048:
+		return 1
+	case 4096:
+		return 2
+	case 8192:
+		return 3
+	default:
+		return 2
+	}
 }

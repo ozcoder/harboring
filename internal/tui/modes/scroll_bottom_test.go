@@ -38,7 +38,7 @@ func mkEntries(n int) []*har.EntryDetails {
 // TestTimelineScrollToBottom verifies the last item is reachable.
 func TestTimelineScrollToBottom(t *testing.T) {
 	entries := mkEntries(20)
-	m := NewTimelineModel(entries, nil, theme.New())
+	m := NewTimelineModel(entries, nil, theme.New(), false)
 	m.SetViewportSize(40, 6) // bodyHeight 6 -> viewH 5 visible rows
 
 	for range 40 {
@@ -52,7 +52,7 @@ func TestTimelineScrollToBottom(t *testing.T) {
 // TestRequestsScrollToBottom verifies the last item is reachable.
 func TestRequestsScrollToBottom(t *testing.T) {
 	entries := mkEntries(20)
-	m := NewRequestsModel(entries, nil, theme.New())
+	m := NewRequestsModel(entries, nil, theme.New(), false, 1800)
 	m.SetViewportSize(60, 9) // bodyHeight 9 -> dataHeight 6
 
 	for range 40 {

@@ -32,7 +32,7 @@ func TestRequestsIconKeepsColumnsAligned(t *testing.T) {
 		Status: 200, Size: 1024, Time: 50,
 		ShouldBeCompressed: true, IsCompressed: true,
 	}
-	m := NewRequestsModel([]*har.EntryDetails{noIcon, withIcon}, []*har.Node{nil, nil}, th)
+	m := NewRequestsModel([]*har.EntryDetails{noIcon, withIcon}, []*har.Node{nil, nil}, th, false, 1800)
 	m.SetViewportSize(120, 30)
 
 	lines := strings.Split(strings.TrimSuffix(stripANSI(m.View()), "\n"), "\n")
@@ -57,7 +57,7 @@ func TestRequestsSelectedRowHighlightCoversFullRow(t *testing.T) {
 		{Method: "GET", URL: "http://a/1.png", URLPath: "/1.png", ResourceType: "image", Status: 200, Size: 10, Time: 1},
 		{Method: "GET", URL: "http://a/2.js", URLPath: "/2.js", ResourceType: "script", Status: 200, Size: 10, Time: 1},
 	}
-	m := NewRequestsModel(entries, []*har.Node{nil, nil}, th)
+	m := NewRequestsModel(entries, []*har.Node{nil, nil}, th, false, 1800)
 	m.SetViewportSize(120, 30)
 
 	view := m.View()
@@ -85,7 +85,7 @@ func TestRequestsFilterBarRendered(t *testing.T) {
 		{Method: "GET", URL: "http://a/2.js", URLPath: "/2.js", ResourceType: "script", Status: 200, Size: 10, Time: 1},
 		{Method: "GET", URL: "http://a/3.css", URLPath: "/3.css", ResourceType: "stylesheet", Status: 200, Size: 10, Time: 1},
 	}
-	m := NewRequestsModel(entries, []*har.Node{nil, nil, nil}, th)
+	m := NewRequestsModel(entries, []*har.Node{nil, nil, nil}, th, false, 1800)
 	m.SetViewportSize(120, 30)
 
 	view := m.View()
@@ -105,7 +105,7 @@ func TestRequestsTypeFilterFiltersEntries(t *testing.T) {
 		{Method: "GET", URL: "http://a/2.js", URLPath: "/2.js", ResourceType: "script", Status: 200, Size: 10, Time: 1},
 		{Method: "GET", URL: "http://a/3.css", URLPath: "/3.css", ResourceType: "stylesheet", Status: 200, Size: 10, Time: 1},
 	}
-	m := NewRequestsModel(entries, []*har.Node{nil, nil, nil}, th)
+	m := NewRequestsModel(entries, []*har.Node{nil, nil, nil}, th, false, 1800)
 
 	// All three visible initially.
 	view := stripANSI(m.View())

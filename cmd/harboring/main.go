@@ -94,6 +94,7 @@ type options struct {
 	jsonOut      bool
 	help         bool
 	version      bool
+	emoji        bool
 	fields       string
 	list         string
 	trackersFile string
@@ -113,6 +114,8 @@ func parseArgs(args []string) (*options, error) {
 			o.help = true
 		case "-v", "--version":
 			o.version = true
+		case "--emoji":
+			o.emoji = true
 		case "-m", "--markdown":
 			o.markdown = true
 		case "-j", "--json":
@@ -292,7 +295,7 @@ func cmdView(o *options) {
 	th := theme.New()
 	th.LoadStartup(o.theme)
 
-	p := tea.NewProgram(tui.NewApp(root, o.file, th))
+	p := tea.NewProgram(tui.NewApp(root, o.file, th, o.emoji))
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)

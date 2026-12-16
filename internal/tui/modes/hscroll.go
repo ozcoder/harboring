@@ -15,21 +15,27 @@ func renderHScrollbar(width, total, scroll int, trackStyle, thumbStyle lipgloss.
 		return ""
 	}
 	maxScroll := total - width
+	if maxScroll <= 0 {
+		return ""
+	}
 	thumbLen := width * width / total
 	if thumbLen < 1 {
 		thumbLen = 1
 	}
-	if thumbLen > width {
-		thumbLen = width
+	if thumbLen > width/3 {
+		thumbLen = width / 3
+	}
+	if thumbLen < 1 {
+		thumbLen = 1
 	}
 	thumbPos := scroll * (width - thumbLen) / maxScroll
 
 	var sb strings.Builder
 	for i := range width {
 		if i >= thumbPos && i < thumbPos+thumbLen {
-			sb.WriteString(thumbStyle.Render("\u2588"))
+			sb.WriteString(thumbStyle.Render("▀"))
 		} else {
-			sb.WriteString(trackStyle.Render("\u2500"))
+			sb.WriteString(trackStyle.Render("·"))
 		}
 	}
 	return sb.String()
@@ -39,47 +45,44 @@ func renderHScrollbar(width, total, scroll int, trackStyle, thumbStyle lipgloss.
 // at each end, and the thumb in the middle. The arrows indicate that the
 // content can be scrolled horizontally.
 func renderHScrollbarWithArrows(width, total, scroll int, trackStyle, thumbStyle lipgloss.Style) string {
-	// Reserve 2 chars for arrows (one at each end)
+	// width is the visible width for the scrollbar area (including space for arrows)
+	if width <= 2 || total <= width {
+		return ""
+	}
 	barWidth := width - 2
 	if barWidth < 3 {
 		barWidth = 3
 	}
-
-	maxScroll := total - barWidth
-	if maxScroll < 0 {
-		maxScroll = 0
+	maxScroll := total - width
+	if maxScroll <= 0 {
+		return ""
 	}
 
-	// Calculate thumb position and size
 	thumbLen := barWidth * barWidth / total
 	if thumbLen < 1 {
 		thumbLen = 1
 	}
-	if thumbLen > barWidth {
-		thumbLen = barWidth
+	if thumbLen > barWidth/3 {
+		thumbLen = barWidth / 3
 	}
-	var thumbPos int
-	if maxScroll > 0 {
-		thumbPos = scroll * (barWidth - thumbLen) / maxScroll
+	thumbPos := scroll * (barWidth - thumbLen) / maxScroll
+	if thumbPos < 0 {
+		thumbPos = 0
+	}
+	if thumbPos > barWidth-thumbLen {
+		thumbPos = barWidth - thumbLen
 	}
 
 	var sb strings.Builder
-
-	// Left arrow
 	sb.WriteString(thumbStyle.Render("◀"))
-
-	// Scrollbar track
 	for i := range barWidth {
 		if i >= thumbPos && i < thumbPos+thumbLen {
-			sb.WriteString(thumbStyle.Render("\u2588"))
+			sb.WriteString(thumbStyle.Render("▀"))
 		} else {
-			sb.WriteString(trackStyle.Render("\u2500"))
+			sb.WriteString(trackStyle.Render("·"))
 		}
 	}
-
-	// Right arrow
 	sb.WriteString(thumbStyle.Render("▶"))
-
 	return sb.String()
 }
 

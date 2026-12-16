@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/harboring/harboring/internal/har"
@@ -413,8 +414,7 @@ func hasRequestHeader(d *har.EntryDetails, name string) bool {
 }
 
 func parseInt64(s string) int64 {
-	var v int64
-	_, err := fmt.Sscanf(s, "%d", &v)
+	v, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
 	if err != nil {
 		return 0
 	}

@@ -25,17 +25,15 @@ func TestTimingsWidthFillsTerminal(t *testing.T) {
 
 	view := m.View()
 	lines := strings.Split(strings.TrimSuffix(view, "\n"), "\n")
-	// line 0 is the sticky horizontal scrollbar row (blank until needed),
-	// line 1 is the first request row.
-	if trimmed := strings.TrimSpace(stripANSI(lines[0])); trimmed != "" {
-		t.Fatalf("expected blank scrollbar row on first view, got: %q", trimmed)
+	// No overflow in this case: scrollbar row should be blank.
+	if strings.TrimSpace(lines[0]) != "" {
+		t.Fatalf("expected blank scrollbar row when not scrollable, got: %q", lines[0])
 	}
 	cleaned := stripANSI(lines[1])
 	runes := utf8.RuneCountInString(cleaned)
 	if runes < 195 {
 		t.Fatalf("expected line near full 200 runes, got %d", runes)
 	}
-	// URL part should show the full path, not truncated
 	if !strings.Contains(cleaned, "resource.js") {
 		t.Fatalf("expected full path visible, got: %q", cleaned)
 	}
@@ -120,10 +118,10 @@ func TestTimingsPlusShowsScrollbarAndGrowsBarArea(t *testing.T) {
 		t.Fatalf("expected bar graph area to start at 0 (auto), got %d", m.barGraphWidth)
 	}
 
-	// First view: blank space where the scrollbar would go.
+	// First view: not scrollable yet, so blank scrollbar row.
 	lines := strings.Split(strings.TrimSuffix(stripANSI(m.View()), "\n"), "\n")
-	if trimmed := strings.TrimSpace(lines[0]); trimmed != "" {
-		t.Fatalf("expected blank scrollbar row before widening, got: %q", trimmed)
+	if strings.TrimSpace(lines[0]) != "" {
+		t.Fatalf("expected blank scrollbar row before widening, got: %q", lines[0])
 	}
 
 	// + increases the bar graph area and shows the horizontal scrollbar.
@@ -137,7 +135,7 @@ func TestTimingsPlusShowsScrollbarAndGrowsBarArea(t *testing.T) {
 		t.Fatalf("expected bar graph area to keep increasing, got %d after %d", m.barGraphWidth, before)
 	}
 	lines = strings.Split(strings.TrimSuffix(stripANSI(m.View()), "\n"), "\n")
-	if !strings.Contains(lines[0], "\u2588") {
+	if !strings.Contains(lines[0], "▀") {
 		t.Fatalf("expected horizontal scrollbar thumb after widening, got: %q", lines[0])
 	}
 
@@ -152,8 +150,8 @@ func TestTimingsPlusShowsScrollbarAndGrowsBarArea(t *testing.T) {
 		t.Fatalf("expected - to reduce bar graph area back to auto, got %d", m.barGraphWidth)
 	}
 	lines = strings.Split(strings.TrimSuffix(stripANSI(m.View()), "\n"), "\n")
-	if trimmed := strings.TrimSpace(lines[0]); trimmed != "" {
-		t.Fatalf("expected blank scrollbar row after reducing, got: %q", trimmed)
+	if strings.TrimSpace(lines[0]) != "" {
+		t.Fatalf("expected blank scrollbar row after reducing, got: %q", lines[0])
 	}
 }
 
@@ -177,7 +175,7 @@ func TestTimingsHorizontalScrollKeepsRequestsFixed(t *testing.T) {
 
 	thumbPos := func(view string) int {
 		lines := strings.Split(strings.TrimSuffix(stripANSI(view), "\n"), "\n")
-		return runeIndex(lines[0], "\u2588")
+		return runeIndex(lines[0], "▀")
 	}
 
 	pos0 := thumbPos(m.View())

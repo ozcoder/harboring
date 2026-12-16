@@ -16,13 +16,13 @@ func TestTimelineHorizontalScrollBarGraph(t *testing.T) {
 		{Method: "GET", URL: "http://a/one", URLPath: "/one", Status: 200, Time: 10, Started: tlTime(0), ResourceType: "other"},
 		{Method: "GET", URL: "http://a/two", URLPath: "/two", Status: 200, Time: 10, Started: tlTime(20), ResourceType: "other"},
 	}
-	m := NewTimelineModel(entries, nil, th)
+	m := NewTimelineModel(entries, nil, th, false)
 	m.SetViewportSize(120, 20)
 
-	// First view: blank space where the horizontal scrollbar would go.
+	// First view: blank or arrow row when not overflowed
 	lines := strings.Split(strings.TrimSuffix(stripANSI(m.View()), "\n"), "\n")
-	if trimmed := strings.TrimSpace(lines[0]); trimmed != "" {
-		t.Fatalf("expected blank scrollbar row on first view, got: %q", trimmed)
+	if strings.Contains(lines[0], "▓") || strings.Contains(lines[0], "█") {
+		t.Fatalf("expected no thumb on first view, got: %q", lines[0])
 	}
 
 	// + widens the timeline area and shows the scrollbar.
@@ -36,7 +36,7 @@ func TestTimelineHorizontalScrollBarGraph(t *testing.T) {
 		t.Fatalf("expected timeline area to keep growing, got %d after %d", m.barGraphWidth, before)
 	}
 	lines = strings.Split(strings.TrimSuffix(stripANSI(m.View()), "\n"), "\n")
-	if !strings.Contains(lines[0], "\u2588") {
+	if !strings.Contains(lines[0], "▀") {
 		t.Fatalf("expected horizontal scrollbar thumb after widening, got: %q", lines[0])
 	}
 
@@ -85,8 +85,8 @@ func TestTimelineHorizontalScrollBarGraph(t *testing.T) {
 		t.Fatalf("expected - to reduce timeline area back to auto, got %d", m.barGraphWidth)
 	}
 	lines = strings.Split(strings.TrimSuffix(stripANSI(m.View()), "\n"), "\n")
-	if trimmed := strings.TrimSpace(lines[0]); trimmed != "" {
-		t.Fatalf("expected blank scrollbar row after reducing, got: %q", trimmed)
+	if strings.Contains(lines[0], "▓") || strings.Contains(lines[0], "█") {
+		t.Fatalf("expected no thumb after reducing, got: %q", lines[0])
 	}
 }
 
@@ -96,7 +96,7 @@ func TestTimelineScaleShowsMoreMarkersWhenWidened(t *testing.T) {
 		{Method: "GET", URL: "http://a/x", URLPath: "/x", Status: 200, Time: 100, Started: tlTime(0), ResourceType: "other"},
 		{Method: "GET", URL: "http://a/y", URLPath: "/y", Status: 200, Time: 80, Started: tlTime(20), ResourceType: "other"},
 	}
-	m := NewTimelineModel(entries, nil, th)
+	m := NewTimelineModel(entries, nil, th, false)
 	m.SetViewportSize(60, 20)
 
 	// line 1 is the Request / scale header row.

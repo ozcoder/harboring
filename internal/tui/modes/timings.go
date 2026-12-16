@@ -323,11 +323,12 @@ func (m TimingsModel) View() string {
 	// Sticky horizontal scrollbar row: blank until the bar graph area is
 	// wider than the visible window, then it shows the scroll position.
 	trackStyle, thumbStyle := hScrollbarStyles(m.theme)
-	scrollbar := renderHScrollbar(visibleWindow, graphWidth, m.hScroll, trackStyle, thumbStyle)
+	scrollbar := renderHScrollbarWithArrows(visibleWindow, graphWidth, m.hScroll, trackStyle, thumbStyle)
 	result.WriteString(" ")
 	result.WriteString(strings.Repeat(" ", urlWidth))
 	result.WriteString("  ")
 	if scrollbar == "" {
+		// Only show arrows/track when there is actually room to scroll.
 		result.WriteString(strings.Repeat(" ", visibleWindow))
 	} else {
 		result.WriteString(scrollbar)

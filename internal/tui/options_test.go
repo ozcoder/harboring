@@ -16,8 +16,8 @@ func TestNewOptionsModel(t *testing.T) {
 	if m.cursor != 0 {
 		t.Errorf("expected cursor 0, got %d", m.cursor)
 	}
-	if len(m.options) != 5 {
-		t.Errorf("expected 5 options, got %d", len(m.options))
+	if len(m.options) != 8 {
+		t.Errorf("expected 8 options, got %d", len(m.options))
 	}
 }
 

@@ -123,6 +123,25 @@ func TestTrackersReportText(t *testing.T) {
 	}
 }
 
+func TestTrackersReportTextWrapsLongDomains(t *testing.T) {
+	longDomain := "this-is-a-very-long-subdomain-name-used-for-testing-wraps.facebook.com"
+	entries := []*har.EntryDetails{
+		{Method: "GET", URL: "https://" + longDomain + "/pixel", Domain: longDomain, Size: 100, Time: 10},
+	}
+	out := TrackersReport(entries, false)
+	if strings.Contains(out, "...") {
+		t.Fatalf("expected long domain to wrap instead of truncate, got:\n%s", out)
+	}
+	for _, want := range []string{
+		"this-is-a-very-long-subdomain-name-used-for-test",
+		"ing-wraps.facebook.com",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected wrapped chunk %q, got:\n%s", want, out)
+		}
+	}
+}
+
 func TestTrackersReportMarkdown(t *testing.T) {
 	entries := []*har.EntryDetails{
 		{Method: "GET", URL: "https://example.com/page", Domain: "example.com", Size: 1000, Time: 100},

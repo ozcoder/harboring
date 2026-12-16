@@ -21,7 +21,7 @@ func TestCachePageDown(t *testing.T) {
 			Status: 200, MaxAge: 600000,
 		}
 	}
-	m := NewCacheModel(entries, nil, th)
+	m := NewCacheModel(entries, nil, th, false)
 	m.SetViewportSize(80, 24)
 
 	// Switch to the Good section (20 entries) and start at the top.

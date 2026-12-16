@@ -8,20 +8,26 @@ import (
 )
 
 type Settings struct {
-	Theme       string `toml:"theme"`
-	Truecolor   bool   `toml:"truecolor"`
-	GraphSymbol string `toml:"graph_symbol"`
-	DefaultMode string `toml:"default_mode"`
-	CompactMode bool   `toml:"compact_mode"`
+	Theme              string `toml:"theme"`
+	Truecolor          bool   `toml:"truecolor"`
+	GraphSymbol        string `toml:"graph_symbol"`
+	DefaultMode        string `toml:"default_mode"`
+	CompactMode        bool   `toml:"compact_mode"`
+	Emoji              bool   `toml:"emoji"`
+	CookieSizeWarn     int    `toml:"cookie_size_warn_bytes"`
+	TTFBSlowMs         int    `toml:"ttfb_slow_ms"`
 }
 
 func DefaultSettings() *Settings {
 	return &Settings{
-		Theme:       "dark",
-		Truecolor:   true,
-		GraphSymbol: "block",
-		DefaultMode: "tree",
-		CompactMode: false,
+		Theme:              "dark",
+		Truecolor:          true,
+		GraphSymbol:        "block",
+		DefaultMode:        "tree",
+		CompactMode:        false,
+		Emoji:              false,
+		CookieSizeWarn:     4096,
+		TTFBSlowMs:         1800,
 	}
 }
 

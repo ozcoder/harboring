@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/harboring/harboring/internal/har"
+	"github.com/harboring/harboring/internal/report"
 	"github.com/harboring/harboring/internal/theme"
 )
 
@@ -38,9 +39,10 @@ type CacheModel struct {
 	active       CacheSection
 	scrollPos    map[CacheSection]int
 	selection    map[CacheSection]int
+	emoji        bool
 }
 
-func NewCacheModel(entries []*har.EntryDetails, rawEntries []*har.Node, th *theme.Engine) CacheModel {
+func NewCacheModel(entries []*har.EntryDetails, rawEntries []*har.Node, th *theme.Engine, emoji bool) CacheModel {
 	m := CacheModel{
 		entries:      entries,
 		rawEntries:   rawEntries,
@@ -60,6 +62,7 @@ func NewCacheModel(entries []*har.EntryDetails, rawEntries []*har.Node, th *them
 		active:       CacheSectionOverview,
 		scrollPos:    make(map[CacheSection]int),
 		selection:    make(map[CacheSection]int),
+		emoji:        emoji,
 	}
 	m.compute()
 	return m
@@ -371,8 +374,16 @@ func (m CacheModel) renderCacheIssues(w, h int, titleStyle, valueStyle, warnStyl
 		if i < len(scrollChars) {
 			sc = scrollChars[i]
 		}
+		icon := padToWidth(" ", 2)
+		if _, isTracker := report.IsTracker(e.Domain); isTracker {
+			if m.emoji {
+				icon = padToWidth("🌐", 2)
+			} else {
+				icon = padToWidth("↗", 2)
+			}
+		}
 		listIdx := start + i
-		line := fmt.Sprintf("%s %s %s %s", sc, e.Method, truncateStr(e.URLPath, 22), cacheInfo)
+		line := fmt.Sprintf("%s %s %s %s %s", sc, icon, e.Method, truncateStr(e.URLPath, 20), cacheInfo)
 		if listIdx == selPos {
 			selStyle := lipgloss.NewStyle().
 				Background(lipgloss.Color(m.theme.GetSelectionBg())).
@@ -441,8 +452,16 @@ func (m CacheModel) renderGoodCache(w, h int, titleStyle, valueStyle, goodStyle 
 		if i < len(scrollChars) {
 			sc = scrollChars[i]
 		}
+		icon := padToWidth(" ", 2)
+		if _, isTracker := report.IsTracker(e.Domain); isTracker {
+			if m.emoji {
+				icon = padToWidth("🌐", 2)
+			} else {
+				icon = padToWidth("↗", 2)
+			}
+		}
 		listIdx := start + i
-		line := fmt.Sprintf("%s %s %s %s", sc, e.Method, truncateStr(e.URLPath, 22), cacheInfo)
+		line := fmt.Sprintf("%s %s %s %s %s", sc, icon, e.Method, truncateStr(e.URLPath, 20), cacheInfo)
 		if listIdx == selPos {
 			selStyle := lipgloss.NewStyle().
 				Background(lipgloss.Color(m.theme.GetSelectionBg())).
@@ -497,6 +516,10 @@ func (m CacheModel) buildScrollChars(total, start, visible int) []string {
 	return result
 }
 
+func (m *CacheModel) SetEmoji(emoji bool) {
+	m.emoji = emoji
+}
+
 func (m CacheModel) renderCacheDetails(w, h int, titleStyle, valueStyle, warnStyle lipgloss.Style) string {
 	var lines []string
 	lines = append(lines, titleStyle.Render(" Over-Cached "))
@@ -534,8 +557,16 @@ func (m CacheModel) renderCacheDetails(w, h int, titleStyle, valueStyle, warnSty
 		if i < len(scrollChars) {
 			sc = scrollChars[i]
 		}
+		icon := padToWidth(" ", 2)
+		if _, isTracker := report.IsTracker(e.Domain); isTracker {
+			if m.emoji {
+				icon = padToWidth("🌐", 2)
+			} else {
+				icon = padToWidth("↗", 2)
+			}
+		}
 		listIdx := start + i
-		line := fmt.Sprintf("%s %s %s max-age=%ds", sc, e.Method, truncateStr(e.URLPath, 22), e.MaxAge)
+		line := fmt.Sprintf("%s %s %s %s max-age=%ds", sc, icon, e.Method, truncateStr(e.URLPath, 20), e.MaxAge)
 		if listIdx == selPos {
 			selStyle := lipgloss.NewStyle().
 				Background(lipgloss.Color(m.theme.GetSelectionBg())).

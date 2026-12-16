@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/harboring/harboring/internal/har"
+	"github.com/harboring/harboring/internal/report"
 	"github.com/harboring/harboring/internal/theme"
 )
 
@@ -21,6 +22,7 @@ const (
 	sortURL
 	sortStatus
 	sortSize
+	sortTTFB
 	sortTime
 )
 
@@ -40,6 +42,8 @@ type RequestsModel struct {
 	typeFilterMode bool
 	typeCursor     int
 	typeSelected   map[string]bool
+	emoji          bool
+	ttfbSlowMs     int
 }
 
 type resourceTypeChip struct {
@@ -69,7 +73,7 @@ func normalizeResourceType(rt string) string {
 	}
 }
 
-func NewRequestsModel(entries []*har.EntryDetails, rawEntries []*har.Node, th *theme.Engine) RequestsModel {
+func NewRequestsModel(entries []*har.EntryDetails, rawEntries []*har.Node, th *theme.Engine, emoji bool, ttfbSlowMs int) RequestsModel {
 	vp := viewport.New(viewport.WithWidth(80), viewport.WithHeight(20))
 	rm := RequestsModel{
 		entries:    entries,
@@ -81,6 +85,8 @@ func NewRequestsModel(entries []*har.EntryDetails, rawEntries []*har.Node, th *t
 		height:     20,
 		sortField:  sortIndex,
 		sortAsc:    true,
+		emoji:      emoji,
+		ttfbSlowMs: ttfbSlowMs,
 	}
 	rm.rebuildFilter()
 	return rm
@@ -199,6 +205,11 @@ func (m *RequestsModel) applySort() {
 			if a.Time == b.Time {
 				less = ai < aj
 			}
+		case sortTTFB:
+			less = a.Wait < b.Wait
+			if a.Wait == b.Wait {
+				less = ai < aj
+			}
 		default:
 			less = ai < aj
 		}
@@ -210,13 +221,13 @@ func (m *RequestsModel) applySort() {
 }
 
 func (m *RequestsModel) CycleSort() {
-	m.sortField = (m.sortField + 1) % 6
+	m.sortField = (m.sortField + 1) % 7
 	switch m.sortField {
 	case sortIndex:
 		m.sortAsc = true
 	case sortMethod, sortURL, sortStatus:
 		m.sortAsc = true
-	case sortSize, sortTime:
+	case sortSize, sortTime, sortTTFB:
 		m.sortAsc = false
 	}
 	m.applySort()
@@ -227,6 +238,14 @@ func (m *RequestsModel) ToggleSortDir() {
 		m.sortAsc = !m.sortAsc
 		m.applySort()
 	}
+}
+
+func (m *RequestsModel) SetEmoji(emoji bool) {
+	m.emoji = emoji
+}
+
+func (m *RequestsModel) SetTTFBSlowMs(ms int) {
+	m.ttfbSlowMs = ms
 }
 
 func (m *RequestsModel) SetFilter(filter string) {
@@ -342,16 +361,19 @@ func (m RequestsModel) View() string {
 	methodWidth := 8
 	statusWidth := 6
 	sizeWidth := 10
+	ttfbWidth := 10
 	timeWidth := 10
 	numWidth := 5
 	warnWidth := 2
-	urlWidth := m.width - numWidth - warnWidth - methodWidth - statusWidth - sizeWidth - timeWidth - 10
+	iconsWidth := 2
+	urlWidth := m.width - numWidth - warnWidth - iconsWidth - methodWidth - statusWidth - sizeWidth - ttfbWidth - timeWidth - 14
 	if urlWidth < 20 {
 		urlWidth = 20
 	}
 
 	urlLabel := "URL"
 	sizeLabel := "Size"
+	ttfbLabel := "TTFB"
 	timeLabel := "Time"
 
 	numLabel := "#"
@@ -399,15 +421,24 @@ func (m RequestsModel) View() string {
 			timeLabel = "Time▲"
 		}
 	}
+	if m.sortField == sortTTFB {
+		if m.sortAsc {
+			ttfbLabel = "TTFB▼"
+		} else {
+			ttfbLabel = "TTFB▲"
+		}
+	}
 	header := fmt.Sprintf(
-		"%-*s %-*s %-*s %-*s %-*s %-*s %s",
+		"%-*s %-*s %-*s %-*s %-*s %-*s %-*s %-*s %-*s",
 		numWidth, numLabel,
 		methodWidth, methodLabel,
+		iconsWidth, "",
+		warnWidth, "",
 		urlWidth, urlLabel,
 		statusWidth, statusLabel,
 		sizeWidth, sizeLabel,
+		ttfbWidth, ttfbLabel,
 		timeWidth, timeLabel,
-		"",
 	)
 
 	headerStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(m.theme.GetFg()))
@@ -445,6 +476,25 @@ func (m RequestsModel) View() string {
 		numStr := plainStyle.Render(fmt.Sprintf("%-*d", numWidth, idx))
 		methodStr := methodStyle.Render(fmt.Sprintf("%-*s", methodWidth, e.Method))
 
+		ttfbVal := e.Wait
+		if ttfbVal < 0 {
+			ttfbVal = 0
+		}
+		iconsStr := plainStyle.Render(padToWidth(" ", iconsWidth))
+		if m.ttfbSlowMs > 0 && ttfbVal > float64(m.ttfbSlowMs) {
+			icon := "⏱"
+			if m.emoji {
+				icon = "⏰"
+			}
+			iconsStr = plainStyle.Render(padToWidth(icon, iconsWidth))
+		} else if _, isTracker := report.IsTracker(e.Domain); isTracker {
+			icon := "↗"
+			if m.emoji {
+				icon = "🌐"
+			}
+			iconsStr = plainStyle.Render(padToWidth(icon, iconsWidth))
+		}
+
 		urlDisplay := e.URLPath
 		if lipgloss.Width(urlDisplay) > urlWidth {
 			urlDisplay = truncateWidth(urlDisplay, urlWidth)
@@ -454,6 +504,8 @@ func (m RequestsModel) View() string {
 		statusStr := statusStyle.Render(fmt.Sprintf("%-*d", statusWidth, e.Status))
 
 		sizeStr := plainStyle.Render(fmt.Sprintf("%-*s", sizeWidth, formatSize(e.Size)))
+		ttfbStrText := formatTime(ttfbVal)
+		ttfbStr := plainStyle.Render(fmt.Sprintf("%-*s", ttfbWidth, ttfbStrText))
 		timeStr := plainStyle.Render(fmt.Sprintf("%-*s", timeWidth, formatTime(e.Time)))
 
 		warnStr := plainStyle.Render(padToWidth(" ", warnWidth))
@@ -464,11 +516,15 @@ func (m RequestsModel) View() string {
 			if isSelected {
 				warnStyle = warnStyle.Background(lipgloss.Color(m.theme.GetSelectionBg()))
 			}
-			warnStr = warnStyle.Render(padToWidth("⚠", warnWidth))
+			warnIcon := "⚠"
+			if m.emoji {
+				warnIcon = "🔺"
+			}
+			warnStr = warnStyle.Render(padToWidth(warnIcon, warnWidth))
 		}
 
 		sep := func() string { return plainStyle.Render(" ") }
-		line := numStr + sep() + methodStr + sep() + warnStr + sep() + urlStr + sep() + statusStr + sep() + sizeStr + sep() + timeStr
+		line := numStr + sep() + methodStr + sep() + iconsStr + sep() + warnStr + sep() + urlStr + sep() + statusStr + sep() + sizeStr + sep() + ttfbStr + sep() + timeStr
 
 		if isSelected {
 			// Pad to the full row width so the highlight reaches the edge.
