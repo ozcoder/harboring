@@ -645,14 +645,15 @@ func (m AppModel) buildCookieDetailContent(raw *har.Node) string {
 					continue
 				}
 				for _, f := range c.Children {
-					if f.Kind == har.String || f.Kind == har.Number || f.Kind == har.Bool {
+					switch f.Kind {
+					case har.String, har.Number, har.Bool:
 						val := fmt.Sprintf("%v", f.Value)
 						// Truncate very long values to avoid wrapping issues in scrollbar
 						if len(val) > 200 {
 							val = val[:200] + "..."
 						}
 						fmt.Fprintf(&b, "  %s: %s\n", f.Key, val)
-					} else if f.Kind == har.Null {
+					case har.Null:
 						fmt.Fprintf(&b, "  %s: null\n", f.Key)
 					}
 				}

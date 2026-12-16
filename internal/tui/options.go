@@ -280,18 +280,3 @@ func boolToOnOff(b bool) string {
 	}
 	return "off"
 }
-
-func cookieWarnIndex(v int) int {
-	switch v {
-	case 1024:
-		return 0
-	case 2048:
-		return 1
-	case 4096:
-		return 2
-	case 8192:
-		return 3
-	default:
-		return 2
-	}
-}

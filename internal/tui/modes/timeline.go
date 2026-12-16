@@ -318,7 +318,7 @@ func (m TimelineModel) labelWidth() int {
 		}
 		methodStr := e.Method
 		if len(methodStr) < 4 {
-			methodStr = methodStr + strings.Repeat(" ", 4-len(methodStr))
+			methodStr += strings.Repeat(" ", 4-len(methodStr))
 		}
 		display := fmt.Sprintf("%s %s%s", methodStr, "  ", path)
 		if w := lipgloss.Width(display); w > maxW {
@@ -469,7 +469,7 @@ func (m TimelineModel) renderRow(it TimelineItem, labelWidth, graphWidth, visibl
 	}
 	methodStr := e.Method
 	if len(methodStr) < 4 {
-		methodStr = methodStr + strings.Repeat(" ", 4-len(methodStr))
+		methodStr += strings.Repeat(" ", 4-len(methodStr))
 	}
 	icon := padToWidth(" ", 2)
 	if _, isTracker := report.IsTracker(e.Domain); isTracker {
